@@ -1,0 +1,6 @@
+# Protege o arquivo PHP de acesso direto via GET (só permite POST)
+<Files "chat.php">
+    <LimitExcept POST OPTIONS>
+        Deny from all
+    </LimitExcept>
+</Files>

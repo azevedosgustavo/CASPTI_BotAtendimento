@@ -1,0 +1,1221 @@
+{
+  "name": "ChatBot Atendimento Completo com IA",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chat",
+        "authentication": "basicAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 500],
+      "webhookId": "chat-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "new-session",
+              "leftValue": "={{ $json.flowState.currentFlow }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-flow",
+      "name": "Verificar Fluxo",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [470, 500]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Identifica qual opção foi selecionada\nconst message = $input.first().json.message.toLowerCase();\n\nlet selectedOption = null;\nlet flowState = {\n  currentFlow: null,\n  step: 'initial',\n  collectedData: {}\n};\n\nif (message.includes('suporte') || message.includes('problema') || message.includes('ajuda técnica')) {\n  selectedOption = 'support';\n  flowState.currentFlow = 'support';\n  flowState.step = 'ask_name';\n} else if (message.includes('comercial') || message.includes('contato comercial') || message.includes('vendas') || message.includes('orçamento')) {\n  selectedOption = 'commercial';\n  flowState.currentFlow = 'commercial';\n  flowState.step = 'ask_name';\n} else if (message.includes('dúvida') || message.includes('duvida') || message.includes('saber mais') || message.includes('informação')) {\n  selectedOption = 'questions';\n  flowState.currentFlow = 'questions';\n  flowState.step = 'ask_name';\n} else if (message.includes('outro') || message.includes('menu')) {\n  selectedOption = 'other';\n  flowState.currentFlow = 'other';\n  flowState.step = 'conversation';\n} else {\n  // Mensagem não reconhecida, mostrar menu\n  selectedOption = 'show_menu';\n}\n\nreturn {\n  json: {\n    ...$input.first().json,\n    selectedOption,\n    flowState\n  }\n};"
+      },
+      "id": "identify-option",
+      "name": "Identificar Opção",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 500]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.selectedOption }}",
+                    "rightValue": "support",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Suporte"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.selectedOption }}",
+                    "rightValue": "commercial",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Comercial"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.selectedOption }}",
+                    "rightValue": "questions",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Dúvidas"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.selectedOption }}",
+                    "rightValue": "other",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Outros"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "switch-option",
+      "name": "Roteador de Opções",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [920, 500]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"Entendido! Para abrir um chamado de suporte, preciso de algumas informações. 😊\\n\\nQual é o seu nome completo?\",\n  \"flowState\": {{ JSON.stringify($json.flowState) }}\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-support-start",
+      "name": "Resp: Início Suporte",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1150, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"Ótimo! Vou te conectar com nosso time comercial. 🤝\\n\\nPara começar, qual é o seu nome completo?\",\n  \"flowState\": {{ JSON.stringify($json.flowState) }}\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-commercial-start",
+      "name": "Resp: Início Comercial",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1150, 400]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"Claro! Vou te ajudar com suas dúvidas. 💡\\n\\nPrimeiro, qual é o seu nome?\",\n  \"flowState\": {{ JSON.stringify($json.flowState) }}\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-questions-start",
+      "name": "Resp: Início Dúvidas",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1150, 600]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"Entendi! Como posso ajudar você hoje?\",\n  \"flowState\": {\n    \"currentFlow\": \"other\",\n    \"step\": \"conversation\",\n    \"collectedData\": {}\n  }\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-other-start",
+      "name": "Resp: Outros",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1150, 800]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"Olá! Como posso ajudar você hoje? 👋\\n\\nEscolha uma das opções abaixo:\",\n  \"flowState\": {\n    \"currentFlow\": null,\n    \"step\": null,\n    \"collectedData\": {}\n  },\n  \"options\": [\n    { \"label\": \"Suporte Técnico\", \"value\": \"Suporte\", \"icon\": \"🛠️\" },\n    { \"label\": \"Contato Comercial\", \"value\": \"Comercial\", \"icon\": \"💼\" },\n    { \"label\": \"Tirar Dúvidas\", \"value\": \"Dúvidas\", \"icon\": \"❓\" },\n    { \"label\": \"Outros Assuntos\", \"value\": \"Outros\", \"icon\": \"💬\" }\n  ]\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-show-menu",
+      "name": "Resp: Mostrar Menu",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1150, 1000]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.flowState.currentFlow }}",
+                    "rightValue": "support",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Suporte"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.flowState.currentFlow }}",
+                    "rightValue": "commercial",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Comercial"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.flowState.currentFlow }}",
+                    "rightValue": "questions",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Dúvidas"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": false
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.flowState.currentFlow }}",
+                    "rightValue": "other",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ]
+              },
+              "renameOutput": true,
+              "outputKey": "Outros"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra"
+        }
+      },
+      "id": "switch-continue-flow",
+      "name": "Continuar Fluxo",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [700, 100]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Processa o fluxo de suporte\nconst input = $input.first().json;\nconst flowState = { ...input.flowState };\nconst message = input.message;\n\nlet response = '';\nlet shouldCreateTicket = false;\n\nswitch (flowState.step) {\n  case 'ask_name':\n    flowState.collectedData.name = message.trim();\n    flowState.step = 'ask_email';\n    response = `Obrigado, ${flowState.collectedData.name}! 😊\\n\\nAgora, qual é o seu e-mail para contato?`;\n    break;\n    \n  case 'ask_email':\n    // Validação simples de e-mail\n    if (message.includes('@') && message.includes('.')) {\n      flowState.collectedData.email = message.trim().toLowerCase();\n      flowState.step = 'ask_company';\n      response = 'Perfeito! E qual é o nome da sua empresa?';\n    } else {\n      response = 'Por favor, informe um e-mail válido (ex: nome@empresa.com):';\n    }\n    break;\n    \n  case 'ask_company':\n    flowState.collectedData.company = message.trim();\n    flowState.step = 'ask_issue';\n    response = `Ótimo, ${flowState.collectedData.name}! 🏢\\n\\nAgora, por favor, descreva o problema que está enfrentando com o máximo de detalhes possível:`;\n    break;\n    \n  case 'ask_issue':\n    flowState.collectedData.issue = message.trim();\n    flowState.step = 'creating_ticket';\n    shouldCreateTicket = true;\n    response = `Obrigado pelas informações! Estou criando seu chamado de suporte...`;\n    break;\n    \n  default:\n    // Continua conversa após ticket criado\n    flowState.step = 'conversation';\n    response = 'Posso ajudar em mais alguma coisa?';\n}\n\nreturn {\n  json: {\n    ...input,\n    flowState,\n    responseMessage: response,\n    shouldCreateTicket,\n    originalMessage: message\n  }\n};"
+      },
+      "id": "process-support",
+      "name": "Processar Suporte",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [920, -100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "create-ticket",
+              "leftValue": "={{ $json.shouldCreateTicket }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-create-ticket",
+      "name": "Criar Ticket?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1150, -100]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"{{ $json.responseMessage }}\",\n  \"flowState\": {{ JSON.stringify($json.flowState) }}\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-support-continue",
+      "name": "Resp: Continuar Suporte",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1380, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.perplexity.ai/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"sonar\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Você é um assistente de suporte técnico. Analise o problema descrito pelo cliente e estruture um resumo técnico para abertura de ticket. Inclua: 1) Resumo do problema, 2) Possível categoria (software, hardware, rede, etc), 3) Prioridade sugerida (baixa, normal, alta, crítica), 4) Próximos passos recomendados. Seja objetivo e técnico.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Cliente: {{ $json.flowState.collectedData.name }}\\nEmpresa: {{ $json.flowState.collectedData.company }}\\nProblema relatado: {{ $json.flowState.collectedData.issue }}\"\n    }\n  ],\n  \"temperature\": 0.3,\n  \"max_tokens\": 500\n}",
+        "options": {}
+      },
+      "id": "ai-analyze-ticket",
+      "name": "IA: Analisar Ticket",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1380, -200],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_PERPLEXITY",
+          "name": "Perplexity API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://espocrm.caspti.com.br/api/v1/Case",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"name\": \"[ChatBot] {{ $('Processar Suporte').item.json.flowState.collectedData.company }} - Suporte\",\n  \"description\": \"**Problema Relatado:**\\n{{ $('Processar Suporte').item.json.flowState.collectedData.issue }}\\n\\n**Análise IA:**\\n{{ $json.choices[0].message.content }}\",\n  \"status\": \"New\",\n  \"priority\": \"Normal\",\n  \"type\": \"Support Request\",\n  \"source\": \"ChatBot\",\n  \"contactName\": \"{{ $('Processar Suporte').item.json.flowState.collectedData.name }}\",\n  \"contactEmail\": \"{{ $('Processar Suporte').item.json.flowState.collectedData.email }}\",\n  \"accountName\": \"{{ $('Processar Suporte').item.json.flowState.collectedData.company }}\"\n}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "create-espo-ticket",
+      "name": "Criar Ticket EspoCRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1600, -200],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "espocrm-caspti",
+          "name": "EspoCRM CASPTI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"✅ Seu chamado foi criado com sucesso!\\n\\n📋 Número do ticket: #{{ $json.id || Math.random().toString(36).substring(2, 8).toUpperCase() }}\\n📧 Confirmação enviada para: {{ $('Processar Suporte').item.json.flowState.collectedData.email }}\\n\\nNossa equipe entrará em contato em breve!\\n\\nPosso ajudar em mais alguma coisa?\",\n  \"flowState\": {\n    \"currentFlow\": null,\n    \"step\": null,\n    \"collectedData\": {}\n  },\n  \"options\": [\n    { \"label\": \"Abrir novo chamado\", \"value\": \"Suporte\", \"icon\": \"🛠️\" },\n    { \"label\": \"Voltar ao menu\", \"value\": \"Menu\", \"icon\": \"🏠\" }\n  ]\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-ticket-created",
+      "name": "Resp: Ticket Criado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1820, -200]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Processa o fluxo comercial\nconst input = $input.first().json;\nconst flowState = { ...input.flowState };\nconst message = input.message;\n\nlet response = '';\nlet shouldCreateLead = false;\n\nswitch (flowState.step) {\n  case 'ask_name':\n    flowState.collectedData.name = message.trim();\n    flowState.step = 'ask_company';\n    response = `Prazer, ${flowState.collectedData.name}! 🤝\\n\\nQual é o nome da sua empresa?`;\n    break;\n    \n  case 'ask_company':\n    flowState.collectedData.company = message.trim();\n    flowState.step = 'ask_email';\n    response = `Ótimo! E qual é o seu e-mail corporativo?`;\n    break;\n    \n  case 'ask_email':\n    if (message.includes('@') && message.includes('.')) {\n      flowState.collectedData.email = message.trim().toLowerCase();\n      flowState.step = 'ask_phone';\n      response = 'Perfeito! E qual é o seu telefone para contato? (com DDD)';\n    } else {\n      response = 'Por favor, informe um e-mail válido (ex: nome@empresa.com):';\n    }\n    break;\n    \n  case 'ask_phone':\n    flowState.collectedData.phone = message.trim();\n    flowState.step = 'ask_interest';\n    response = `Excelente! 📞\\n\\nPor último, qual é o principal interesse da ${flowState.collectedData.company}? O que vocês procuram?`;\n    break;\n    \n  case 'ask_interest':\n    flowState.collectedData.interest = message.trim();\n    flowState.step = 'creating_lead';\n    shouldCreateLead = true;\n    response = 'Perfeito! Estou registrando suas informações...';\n    break;\n    \n  default:\n    flowState.step = 'conversation';\n    response = 'Posso ajudar em mais alguma coisa?';\n}\n\nreturn {\n  json: {\n    ...input,\n    flowState,\n    responseMessage: response,\n    shouldCreateLead,\n    originalMessage: message\n  }\n};"
+      },
+      "id": "process-commercial",
+      "name": "Processar Comercial",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [920, 100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "create-lead",
+              "leftValue": "={{ $json.shouldCreateLead }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-create-lead",
+      "name": "Criar Lead?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1150, 100]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"{{ $json.responseMessage }}\",\n  \"flowState\": {{ JSON.stringify($json.flowState) }}\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-commercial-continue",
+      "name": "Resp: Continuar Comercial",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1380, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.perplexity.ai/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"sonar\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Você é um analista de vendas. Estruture as informações do lead para o CRM. Inclua: 1) Qualificação do lead (quente, morno, frio), 2) Segmento provável da empresa, 3) Pontos de interesse identificados, 4) Sugestão de abordagem comercial, 5) Próximos passos recomendados. Seja objetivo.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Lead: {{ $json.flowState.collectedData.name }}\\nEmpresa: {{ $json.flowState.collectedData.company }}\\nE-mail: {{ $json.flowState.collectedData.email }}\\nTelefone: {{ $json.flowState.collectedData.phone }}\\nInteresse: {{ $json.flowState.collectedData.interest }}\"\n    }\n  ],\n  \"temperature\": 0.3,\n  \"max_tokens\": 500\n}",
+        "options": {}
+      },
+      "id": "ai-analyze-lead",
+      "name": "IA: Analisar Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1380, 0],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_PERPLEXITY",
+          "name": "Perplexity API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://espocrm.caspti.com.br/api/v1/LeadCapture/7a96df4071597a3406fd8cedc271fee3",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"firstName\": \"{{ $('Processar Comercial').item.json.flowState.collectedData.name.split(' ')[0] }}\",\n  \"lastName\": \"{{ $('Processar Comercial').item.json.flowState.collectedData.name.split(' ').slice(1).join(' ') || '-' }}\",\n  \"emailAddress\": \"{{ $('Processar Comercial').item.json.flowState.collectedData.email }}\",\n  \"phoneNumber\": \"{{ $('Processar Comercial').item.json.flowState.collectedData.phone }}\",\n  \"accountName\": \"{{ $('Processar Comercial').item.json.flowState.collectedData.company }}\",\n  \"description\": \"**Origem:** ChatBot Comercial\\n\\n**Interesse:**\\n{{ $('Processar Comercial').item.json.flowState.collectedData.interest }}\\n\\n**Análise IA:**\\n{{ $json.choices[0].message.content }}\"\n}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "create-espo-lead",
+      "name": "Criar Lead EspoCRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1600, 0]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"✅ Suas informações foram registradas com sucesso!\\n\\n📋 Nosso time comercial entrará em contato em breve pelo telefone {{ $('Processar Comercial').item.json.flowState.collectedData.phone }} ou e-mail {{ $('Processar Comercial').item.json.flowState.collectedData.email }}.\\n\\nObrigado pelo interesse, {{ $('Processar Comercial').item.json.flowState.collectedData.name.split(' ')[0] }}! 🚀\\n\\nPosso ajudar em mais alguma coisa?\",\n  \"flowState\": {\n    \"currentFlow\": null,\n    \"step\": null,\n    \"collectedData\": {}\n  },\n  \"options\": [\n    { \"label\": \"Tirar dúvidas\", \"value\": \"Dúvidas\", \"icon\": \"❓\" },\n    { \"label\": \"Voltar ao menu\", \"value\": \"Menu\", \"icon\": \"🏠\" }\n  ]\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-lead-created",
+      "name": "Resp: Lead Criado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1820, 0]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Processa o fluxo de dúvidas\nconst input = $input.first().json;\nconst flowState = { ...input.flowState };\nconst message = input.message;\n\nlet response = '';\nlet askAI = false;\nlet shouldCreateLead = false;\n\nswitch (flowState.step) {\n  case 'ask_name':\n    flowState.collectedData.name = message.trim();\n    flowState.step = 'ask_company';\n    response = `Olá, ${flowState.collectedData.name}! 👋\\n\\nQual é o nome da sua empresa?`;\n    break;\n    \n  case 'ask_company':\n    flowState.collectedData.company = message.trim();\n    flowState.step = 'ask_email';\n    response = `Ótimo! E qual é o seu e-mail para caso precise enviar mais informações?`;\n    break;\n    \n  case 'ask_email':\n    if (message.includes('@') && message.includes('.')) {\n      flowState.collectedData.email = message.trim().toLowerCase();\n      flowState.step = 'conversation';\n      flowState.collectedData.conversationHistory = [];\n      flowState.collectedData.conversationStartTime = new Date().toISOString();\n      response = `Perfeito, ${flowState.collectedData.name}! 🎯\\n\\nAgora pode me fazer suas perguntas. Estou aqui para ajudar!`;\n    } else {\n      response = 'Por favor, informe um e-mail válido (ex: nome@empresa.com):';\n    }\n    break;\n    \n  case 'conversation':\n    // Salva pergunta no histórico\n    if (!flowState.collectedData.conversationHistory) {\n      flowState.collectedData.conversationHistory = [];\n    }\n    flowState.collectedData.conversationHistory.push({\n      role: 'user',\n      content: message,\n      timestamp: new Date().toISOString()\n    });\n    \n    // Verifica se passou 2 horas (para criar lead)\n    const startTime = new Date(flowState.collectedData.conversationStartTime || new Date());\n    const now = new Date();\n    const hoursPassed = (now - startTime) / (1000 * 60 * 60);\n    \n    if (hoursPassed >= 2 && !flowState.collectedData.leadCreated) {\n      shouldCreateLead = true;\n      flowState.collectedData.leadCreated = true;\n    }\n    \n    askAI = true;\n    break;\n    \n  default:\n    flowState.step = 'conversation';\n    askAI = true;\n}\n\nreturn {\n  json: {\n    ...input,\n    flowState,\n    responseMessage: response,\n    askAI,\n    shouldCreateLead,\n    originalMessage: message\n  }\n};"
+      },
+      "id": "process-questions",
+      "name": "Processar Dúvidas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [920, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "ask-ai",
+              "leftValue": "={{ $json.askAI }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-ask-ai",
+      "name": "Perguntar IA?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1150, 300]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"{{ $json.responseMessage }}\",\n  \"flowState\": {{ JSON.stringify($json.flowState) }}\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-questions-continue",
+      "name": "Resp: Continuar Dúvidas",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1380, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.perplexity.ai/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"sonar\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Você é um assistente virtual especializado em atendimento ao cliente. Responda de forma clara, educada e objetiva. Se não souber a resposta exata, seja honesto e sugira entrar em contato com um especialista. O cliente se chama {{ $json.flowState.collectedData.name }} da empresa {{ $json.flowState.collectedData.company }}.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"{{ $json.originalMessage }}\"\n    }\n  ],\n  \"temperature\": 0.7,\n  \"max_tokens\": 800\n}",
+        "options": {}
+      },
+      "id": "ai-answer-question",
+      "name": "IA: Responder Dúvida",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1380, 200],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_PERPLEXITY",
+          "name": "Perplexity API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Atualiza flowState com resposta da IA\nconst input = $input.first().json;\nconst processedData = $('Processar Dúvidas').item.json;\nconst flowState = { ...processedData.flowState };\n\n// Extrai resposta da IA\nconst aiResponse = input.choices?.[0]?.message?.content || 'Desculpe, não consegui processar sua pergunta. Por favor, tente novamente.';\n\n// Adiciona resposta ao histórico\nif (!flowState.collectedData.conversationHistory) {\n  flowState.collectedData.conversationHistory = [];\n}\nflowState.collectedData.conversationHistory.push({\n  role: 'assistant',\n  content: aiResponse,\n  timestamp: new Date().toISOString()\n});\n\nreturn {\n  json: {\n    ...processedData,\n    flowState,\n    aiResponse,\n    shouldCreateLead: processedData.shouldCreateLead\n  }\n};"
+      },
+      "id": "process-ai-response",
+      "name": "Processar Resposta IA",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1600, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "create-lead-2h",
+              "leftValue": "={{ $json.shouldCreateLead }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-create-lead-2h",
+      "name": "Criar Lead 2h?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1820, 200]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"{{ $json.aiResponse }}\",\n  \"flowState\": {{ JSON.stringify($json.flowState) }}\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-ai-answer",
+      "name": "Resp: Resposta IA",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2040, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.perplexity.ai/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"sonar\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Analise a conversa abaixo e gere um resumo para a equipe comercial. Inclua: 1) Principais interesses identificados, 2) Dúvidas/preocupações levantadas, 3) Nível de engajamento, 4) Oportunidade comercial potencial, 5) Recomendação de abordagem. Seja objetivo e estruturado.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"Conversa com {{ $json.flowState.collectedData.name }} ({{ $json.flowState.collectedData.company }}):\\n\\n{{ JSON.stringify($json.flowState.collectedData.conversationHistory) }}\"\n    }\n  ],\n  \"temperature\": 0.3,\n  \"max_tokens\": 600\n}",
+        "options": {}
+      },
+      "id": "ai-analyze-conversation",
+      "name": "IA: Analisar Conversa",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2040, 100],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_PERPLEXITY",
+          "name": "Perplexity API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://espocrm.caspti.com.br/api/v1/LeadCapture/7a96df4071597a3406fd8cedc271fee3",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"firstName\": \"{{ $('Processar Resposta IA').item.json.flowState.collectedData.name.split(' ')[0] }}\",\n  \"lastName\": \"{{ $('Processar Resposta IA').item.json.flowState.collectedData.name.split(' ').slice(1).join(' ') || '-' }}\",\n  \"emailAddress\": \"{{ $('Processar Resposta IA').item.json.flowState.collectedData.email }}\",\n  \"accountName\": \"{{ $('Processar Resposta IA').item.json.flowState.collectedData.company }}\",\n  \"description\": \"**Origem:** ChatBot Dúvidas (2h+)\\n\\n**Análise da Conversa:**\\n{{ $json.choices[0].message.content }}\"\n}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "create-espo-lead-2h",
+      "name": "Criar Lead EspoCRM 2h",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2260, 100]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"{{ $('Processar Resposta IA').item.json.aiResponse }}\",\n  \"flowState\": {{ JSON.stringify($('Processar Resposta IA').item.json.flowState) }}\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-ai-answer-lead",
+      "name": "Resp: IA + Lead",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [2480, 100]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.perplexity.ai/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"model\": \"sonar\",\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"Você é um assistente virtual útil e amigável. Responda de forma clara e objetiva. Se a pergunta for muito específica sobre a empresa, sugira as opções do menu principal (Suporte, Comercial, Dúvidas).\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"{{ $json.message }}\"\n    }\n  ],\n  \"temperature\": 0.7,\n  \"max_tokens\": 500\n}",
+        "options": {}
+      },
+      "id": "ai-other-conversation",
+      "name": "IA: Conversa Outros",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 700],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "CONFIGURE_PERPLEXITY",
+          "name": "Perplexity API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"{{ $json.choices[0].message.content }}\",\n  \"flowState\": {\n    \"currentFlow\": \"other\",\n    \"step\": \"conversation\",\n    \"collectedData\": {}\n  }\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-other-conversation",
+      "name": "Resp: Outros Conversa",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1150, 700]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verificar Fluxo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar Fluxo": {
+      "main": [
+        [
+          {
+            "node": "Identificar Opção",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Continuar Fluxo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Identificar Opção": {
+      "main": [
+        [
+          {
+            "node": "Roteador de Opções",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Roteador de Opções": {
+      "main": [
+        [
+          {
+            "node": "Resp: Início Suporte",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resp: Início Comercial",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resp: Início Dúvidas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resp: Outros",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resp: Mostrar Menu",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Continuar Fluxo": {
+      "main": [
+        [
+          {
+            "node": "Processar Suporte",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Processar Comercial",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Processar Dúvidas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "IA: Conversa Outros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar Suporte": {
+      "main": [
+        [
+          {
+            "node": "Criar Ticket?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar Ticket?": {
+      "main": [
+        [
+          {
+            "node": "IA: Analisar Ticket",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resp: Continuar Suporte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA: Analisar Ticket": {
+      "main": [
+        [
+          {
+            "node": "Criar Ticket EspoCRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar Ticket EspoCRM": {
+      "main": [
+        [
+          {
+            "node": "Resp: Ticket Criado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar Comercial": {
+      "main": [
+        [
+          {
+            "node": "Criar Lead?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar Lead?": {
+      "main": [
+        [
+          {
+            "node": "IA: Analisar Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resp: Continuar Comercial",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA: Analisar Lead": {
+      "main": [
+        [
+          {
+            "node": "Criar Lead EspoCRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar Lead EspoCRM": {
+      "main": [
+        [
+          {
+            "node": "Resp: Lead Criado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar Dúvidas": {
+      "main": [
+        [
+          {
+            "node": "Perguntar IA?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Perguntar IA?": {
+      "main": [
+        [
+          {
+            "node": "IA: Responder Dúvida",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resp: Continuar Dúvidas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA: Responder Dúvida": {
+      "main": [
+        [
+          {
+            "node": "Processar Resposta IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar Resposta IA": {
+      "main": [
+        [
+          {
+            "node": "Criar Lead 2h?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar Lead 2h?": {
+      "main": [
+        [
+          {
+            "node": "IA: Analisar Conversa",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resp: Resposta IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA: Analisar Conversa": {
+      "main": [
+        [
+          {
+            "node": "Criar Lead EspoCRM 2h",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar Lead EspoCRM 2h": {
+      "main": [
+        [
+          {
+            "node": "Resp: IA + Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "IA: Conversa Outros": {
+      "main": [
+        [
+          {
+            "node": "Resp: Outros Conversa",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

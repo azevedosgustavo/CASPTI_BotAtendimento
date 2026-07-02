@@ -1,0 +1,528 @@
+{
+  "name": "ChatBot Atendimento Completo",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "chat",
+        "authentication": "basicAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [250, 400],
+      "webhookId": "chat-webhook"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "new-session",
+              "leftValue": "={{ $json.flowState.currentFlow }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-flow",
+      "name": "Verificar Fluxo",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [470, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.message.toLowerCase() }}",
+              "value2": "suporte",
+              "operation": "contains"
+            }
+          ]
+        }
+      },
+      "id": "switch-menu",
+      "name": "Menu Principal",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3,
+      "position": [700, 200],
+      "onFallback": "extra"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Identifica qual opção foi selecionada\nconst message = $input.first().json.message.toLowerCase();\n\nlet selectedOption = null;\nlet flowState = {\n  currentFlow: null,\n  step: 'initial',\n  collectedData: {}\n};\n\nif (message.includes('suporte')) {\n  selectedOption = 'support';\n  flowState.currentFlow = 'support';\n  flowState.step = 'ask_name';\n} else if (message.includes('comercial') || message.includes('contato comercial')) {\n  selectedOption = 'commercial';\n  flowState.currentFlow = 'commercial';\n  flowState.step = 'ask_name';\n} else if (message.includes('dúvida') || message.includes('duvida')) {\n  selectedOption = 'questions';\n  flowState.currentFlow = 'questions';\n  flowState.step = 'ask_name';\n} else if (message.includes('outro')) {\n  selectedOption = 'other';\n  flowState.currentFlow = 'other';\n  flowState.step = 'conversation';\n}\n\nreturn {\n  json: {\n    ...$input.first().json,\n    selectedOption,\n    flowState\n  }\n};"
+      },
+      "id": "identify-option",
+      "name": "Identificar Opção",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [700, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "support",
+              "leftValue": "={{ $json.selectedOption }}",
+              "rightValue": "support",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "route-support",
+      "name": "É Suporte?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "commercial",
+              "leftValue": "={{ $json.selectedOption }}",
+              "rightValue": "commercial",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "route-commercial",
+      "name": "É Comercial?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 400]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "questions",
+              "leftValue": "={{ $json.selectedOption }}",
+              "rightValue": "questions",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "route-questions",
+      "name": "É Dúvidas?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [920, 600]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"Entendido! Para abrir um chamado de suporte, preciso de algumas informações. Qual é o seu nome completo?\",\n  \"flowState\": {{ JSON.stringify($json.flowState) }}\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-support-start",
+      "name": "Resp: Início Suporte",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1150, 100]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"Ótimo! Vou te conectar com nosso time comercial. Para começar, qual é o seu nome completo?\",\n  \"flowState\": {{ JSON.stringify($json.flowState) }}\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-commercial-start",
+      "name": "Resp: Início Comercial",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1150, 350]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"Claro! Vou te ajudar com suas dúvidas. Primeiro, qual é o seu nome?\",\n  \"flowState\": {{ JSON.stringify($json.flowState) }}\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-questions-start",
+      "name": "Resp: Início Dúvidas",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1150, 550]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"Entendi! Como posso ajudar você hoje?\",\n  \"flowState\": {\n    \"currentFlow\": \"other\",\n    \"step\": \"conversation\",\n    \"collectedData\": {}\n  }\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-other-start",
+      "name": "Resp: Outros",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1150, 750]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "support-flow",
+              "leftValue": "={{ $json.flowState.currentFlow }}",
+              "rightValue": "support",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "continue-support",
+      "name": "Continuar Suporte",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [700, -100]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Processa o fluxo de suporte\nconst input = $input.first().json;\nconst flowState = input.flowState;\nconst message = input.message;\n\nlet response = '';\nlet newFlowState = { ...flowState };\nlet shouldCreateTicket = false;\n\nswitch (flowState.step) {\n  case 'ask_name':\n    newFlowState.collectedData.name = message;\n    newFlowState.step = 'ask_email';\n    response = `Obrigado, ${message}! Agora, qual é o seu e-mail?`;\n    break;\n    \n  case 'ask_email':\n    newFlowState.collectedData.email = message;\n    newFlowState.step = 'ask_company';\n    response = 'Perfeito! E qual é o nome da sua empresa?';\n    break;\n    \n  case 'ask_company':\n    newFlowState.collectedData.company = message;\n    newFlowState.step = 'ask_issue';\n    response = 'Ótimo! Agora, por favor, descreva o problema que está enfrentando com o máximo de detalhes possível.';\n    break;\n    \n  case 'ask_issue':\n    newFlowState.collectedData.issue = message;\n    newFlowState.step = 'creating_ticket';\n    shouldCreateTicket = true;\n    response = `Obrigado pelas informações, ${newFlowState.collectedData.name}! Estou criando seu chamado de suporte...`;\n    break;\n    \n  default:\n    response = 'Desculpe, não entendi. Pode repetir?';\n}\n\nreturn {\n  json: {\n    ...input,\n    flowState: newFlowState,\n    responseMessage: response,\n    shouldCreateTicket\n  }\n};"
+      },
+      "id": "process-support",
+      "name": "Processar Suporte",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [920, -100]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "create-ticket",
+              "leftValue": "={{ $json.shouldCreateTicket }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "check-create-ticket",
+      "name": "Criar Ticket?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1150, -100]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"{{ $json.responseMessage }}\",\n  \"flowState\": {{ JSON.stringify($json.flowState) }}\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-support-continue",
+      "name": "Resp: Continuar Suporte",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1380, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://espocrm.caspti.com.br/api/v1/Case",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"name\": \"[ChatBot] {{ $json.flowState.collectedData.company }} - Suporte\",\n  \"description\": \"{{ $json.flowState.collectedData.issue }}\",\n  \"status\": \"New\",\n  \"priority\": \"Normal\",\n  \"type\": \"Support Request\",\n  \"contactName\": \"{{ $json.flowState.collectedData.name }}\",\n  \"contactEmail\": \"{{ $json.flowState.collectedData.email }}\",\n  \"accountName\": \"{{ $json.flowState.collectedData.company }}\",\n  \"source\": \"ChatBot\"\n}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "create-espo-ticket",
+      "name": "Criar Ticket EspoCRM",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1380, -200],
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "espocrm-caspti",
+          "name": "EspoCRM CASPTI"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\n  \"message\": \"✅ Seu chamado foi criado com sucesso! Número do ticket: #{{ $json.id || 'pendente' }}. Nossa equipe entrará em contato em breve pelo e-mail {{ $('Processar Suporte').item.json.flowState.collectedData.email }}. Posso ajudar em mais alguma coisa?\",\n  \"flowState\": {\n    \"currentFlow\": null,\n    \"step\": null,\n    \"collectedData\": {}\n  },\n  \"options\": [\n    { \"label\": \"Abrir novo chamado\", \"value\": \"Suporte\", \"icon\": \"🛠️\" },\n    { \"label\": \"Voltar ao menu\", \"value\": \"Menu\", \"icon\": \"🏠\" }\n  ]\n}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "application/json"
+              }
+            ]
+          }
+        }
+      },
+      "id": "resp-ticket-created",
+      "name": "Resp: Ticket Criado",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [1600, -200]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Verificar Fluxo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar Fluxo": {
+      "main": [
+        [
+          {
+            "node": "Identificar Opção",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Continuar Suporte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Identificar Opção": {
+      "main": [
+        [
+          {
+            "node": "É Suporte?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "É Suporte?": {
+      "main": [
+        [
+          {
+            "node": "Resp: Início Suporte",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "É Comercial?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "É Comercial?": {
+      "main": [
+        [
+          {
+            "node": "Resp: Início Comercial",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "É Dúvidas?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "É Dúvidas?": {
+      "main": [
+        [
+          {
+            "node": "Resp: Início Dúvidas",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resp: Outros",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Continuar Suporte": {
+      "main": [
+        [
+          {
+            "node": "Processar Suporte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Processar Suporte": {
+      "main": [
+        [
+          {
+            "node": "Criar Ticket?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar Ticket?": {
+      "main": [
+        [
+          {
+            "node": "Criar Ticket EspoCRM",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Resp: Continuar Suporte",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Criar Ticket EspoCRM": {
+      "main": [
+        [
+          {
+            "node": "Resp: Ticket Criado",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

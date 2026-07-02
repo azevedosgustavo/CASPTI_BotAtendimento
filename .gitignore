@@ -1,0 +1,12 @@
+# Dependências
+node_modules/
+
+# Ambiente
+server/.env
+
+# Logs
+*.log
+
+# Sistema
+.DS_Store
+Thumbs.db
